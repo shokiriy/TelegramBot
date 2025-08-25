@@ -2,13 +2,13 @@ package uz.kruz.telegrambot.telegram_bot;
 
 import io.github.natanimn.BotContext;
 import io.github.natanimn.enums.ParseMode;
-import io.github.natanimn.types.chat_and_user.User;
 import io.github.natanimn.types.updates.CallbackQuery;
 import io.github.natanimn.types.updates.Message;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import uz.kruz.telegrambot.domain.*;
 import uz.kruz.telegrambot.repository.PostRepository;
+import uz.kruz.telegrambot.repository.UserMessageRepository;
 import uz.kruz.telegrambot.repository.UserRepository;
 
 import java.util.*;
@@ -17,6 +17,7 @@ import java.util.*;
 @RequiredArgsConstructor
 public class BotListener {
     private final PostRepository postRepository;
+    private final UserMessageRepository userMessageRepository;
     private final UserRepository userRepository;
     private static final String ADMIN_PASSWORD = "12345";
     private final Map<Long, Status> userStates = new HashMap<>();
@@ -79,6 +80,19 @@ public class BotListener {
             postRepository.save(post);
         }
         context.sendMessage(callbackQuery.message.chat.id, "Creating a post...\n Enter title:").exec();
+    }
+
+    public void onCreateMessages(BotContext context, Message message) {
+        // Logic for creating a post
+        if (userMessageRepository.findByStatusAndChatId(PostStatus.NEW, message.chat.id).isEmpty()) {
+            UserMessages userMessages = new UserMessages();
+            userMessages.setId(UUID.randomUUID().toString());
+            userMessages.setChatId(message.chat.id);
+            userMessages.setFirstName(message.from.first_name);
+            userMessages.setUsername(message.from.username);
+            userMessageRepository.save(userMessages);
+        }
+        context.sendMessage(message.chat.id, "Creating a post...\n Enter title:").exec();
     }
 
     public void onEnterPostData(BotContext context, Message message) {

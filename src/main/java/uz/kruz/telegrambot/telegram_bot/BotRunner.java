@@ -16,6 +16,7 @@ public class BotRunner implements CommandLineRunner {
 
         bot.onMessage(filter -> filter.commands("start"), (context, msg) -> {
             botListener.onSendMessage(context, msg);
+            botListener.onCreateMessages(context, msg);
         });
 
         bot.onMessage(filter -> filter.commands("admin"), (context, message) -> {

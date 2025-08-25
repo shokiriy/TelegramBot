@@ -12,8 +12,10 @@ import java.time.LocalDateTime;
 public class UserMessages {
     @Id
     private String id;
-    private String chatId;
+    private Long chatId;
     private String userTelegramId;
+    private String firstName;
+    private String username;
     private String text;
     @CreationTimestamp
     private LocalDateTime createdAt;
