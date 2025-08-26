@@ -2,6 +2,8 @@ package uz.kruz.telegrambot.telegram_bot;
 
 import io.github.natanimn.BotContext;
 import io.github.natanimn.enums.ParseMode;
+import io.github.natanimn.types.keyboard.InlineKeyboardButton;
+import io.github.natanimn.types.keyboard.InlineKeyboardMarkup;
 import io.github.natanimn.types.updates.CallbackQuery;
 import io.github.natanimn.types.updates.Message;
 import lombok.RequiredArgsConstructor;
@@ -21,6 +23,7 @@ public class BotListener {
     private final UserRepository userRepository;
     private static final String ADMIN_PASSWORD = "12345";
     private final Map<Long, Status> userStates = new HashMap<>();
+    private final Map<Long, String> pendingReplies = new HashMap<>();
 
     public void onStart(BotContext context, Message message) {
         BotMenu.startMenu(context, message.chat.id);
@@ -82,18 +85,111 @@ public class BotListener {
         context.sendMessage(callbackQuery.message.chat.id, "Creating a post...\n Enter title:").exec();
     }
 
-    public void onCreateMessages(BotContext context, Message message) {
-        // Logic for creating a post
-        if (userMessageRepository.findByStatusAndChatId(PostStatus.NEW, message.chat.id).isEmpty()) {
+    public void onSaveUserMessages(BotContext context, Message message) {
+        io.github.natanimn.types.chat_and_user.User telegramUser = message.from;
+
             UserMessages userMessages = new UserMessages();
             userMessages.setId(UUID.randomUUID().toString());
             userMessages.setChatId(message.chat.id);
+            userMessages.setUserTelegramId(String.valueOf(telegramUser.id));
             userMessages.setFirstName(message.from.first_name);
             userMessages.setUsername(message.from.username);
+            userMessages.setText(message.text);
+
             userMessageRepository.save(userMessages);
-        }
-        context.sendMessage(message.chat.id, "Creating a post...\n Enter title:").exec();
     }
+
+    public void onViewMessages(BotContext context, CallbackQuery callbackQuery) {
+        List<UserMessages> messages = userMessageRepository.findAll();
+
+        if (messages.isEmpty()) {
+            context.sendMessage(callbackQuery.message.chat.id, "No messages found.").exec();
+            return;
+        }
+
+        for (UserMessages msg : messages) {
+            String text = "From: " + msg.getFirstName() +
+                    (msg.getUsername() != null ? " (@" + msg.getUsername() + ")" : "") +
+                    "\nMessage: " + msg.getText() +
+                    "\nReplied: " + (Boolean.TRUE.equals(msg.getReplied()) ? "Yes" : "No");
+
+            InlineKeyboardMarkup inlineMarkup = new InlineKeyboardMarkup();
+            inlineMarkup.addKeyboard(
+                    new InlineKeyboardButton("Reply", "reply_to_" + msg.getId())
+            );
+
+            context.sendMessage(callbackQuery.message.chat.id, text)
+                    .replyMarkup(inlineMarkup)
+                    .exec();
+        }
+    }
+
+    public void onMessage(BotContext context, Message message) {
+        Long adminId = message.from.id;
+
+        if (pendingReplies.containsKey(adminId)) {
+            Long msgId = Long.valueOf(pendingReplies.remove(adminId)); // clear state
+            UserMessages userMsg = userMessageRepository.findById(String.valueOf(msgId)).orElse(null);
+
+            if (userMsg != null) {
+                // send reply back to original user
+                context.sendMessage(userMsg.getUserTelegramId(),
+                        "Reply from Admin:\n" + message.text).exec();
+
+                // update DB
+                userMsg.setReplied(true);
+                userMessageRepository.save(userMsg);
+
+                // confirm to admin
+                context.sendMessage(adminId, "Reply sent successfully.").exec();
+            } else {
+                context.sendMessage(adminId, "Message not found.").exec();
+            }
+            return;
+        }
+
+        // (else: normal message handling)
+    }
+
+
+
+    public void onReplyButtonClicked(BotContext context, CallbackQuery callbackQuery) {
+        String data = callbackQuery.data; // e.g., "reply_to_123e4567"
+        String messageId = data.replace("reply_to_", "");
+
+        // Save temporarily which message admin wants to reply
+        pendingReplies.put(callbackQuery.from.id, messageId);
+
+        context.sendMessage(callbackQuery.message.chat.id,
+                "Please type your reply for message ID: " + messageId).exec();
+    }
+
+    public void onAdminReply(BotContext context, Message message) {
+        Long adminId = message.from.id;
+        if (!pendingReplies.containsKey(adminId)) return; // not replying
+
+        String messageId = pendingReplies.get(adminId);
+        Optional<UserMessages> userMessageOpt = userMessageRepository.findById(messageId);
+
+        if (userMessageOpt.isPresent()) {
+            UserMessages userMsg = userMessageOpt.get();
+
+            // send reply back to user
+            context.sendMessage(userMsg.getChatId(), "Admin reply: " + message.text).exec();
+
+            // mark as replied
+            userMsg.setReplied(true);
+            userMessageRepository.save(userMsg);
+
+            context.sendMessage(message.chat.id, "Reply sent.").exec();
+        } else {
+            context.sendMessage(message.chat.id, "Original message not found!").exec();
+        }
+
+        // remove from pending
+        pendingReplies.remove(adminId);
+    }
+
 
     public void onEnterPostData(BotContext context, Message message) {
         Optional<Post> postOptional = postRepository.findByStatusAndChatId(PostStatus.NEW, message.chat.id);

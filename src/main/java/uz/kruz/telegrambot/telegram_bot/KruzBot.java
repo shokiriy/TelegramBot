@@ -10,7 +10,7 @@ public class KruzBot {
 
     public static BotClient getBot() {
         if (botClient == null) {
-            String TOKEN = "8245546687:AAFQgH7xOpXcezeTBitRh-rI8AP_zfRc1lU";
+            String TOKEN = "8245546687:AAHVhoA7q5JMXUPrp3_wzM23dMhKEUoXfxU";
             return new BotClient(TOKEN);
         }
         return botClient;

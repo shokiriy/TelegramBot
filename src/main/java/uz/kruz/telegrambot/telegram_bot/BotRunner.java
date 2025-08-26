@@ -16,7 +16,6 @@ public class BotRunner implements CommandLineRunner {
 
         bot.onMessage(filter -> filter.commands("start"), (context, msg) -> {
             botListener.onSendMessage(context, msg);
-            botListener.onCreateMessages(context, msg);
         });
 
         bot.onMessage(filter -> filter.commands("admin"), (context, message) -> {
@@ -33,12 +32,18 @@ public class BotRunner implements CommandLineRunner {
         });
 
         bot.onCallback(filter -> filter.callbackData("view_messages"), (context, callbackQuery) -> {
-            botListener.onViewPosts(context, callbackQuery);
+            botListener.onViewMessages(context, callbackQuery);
+        });
+
+        bot.onCallback(filter -> filter.callbackData("reply_to_"), (context, callbackQuery) -> {
+            botListener.onReplyButtonClicked(context, callbackQuery);
         });
 
         bot.onMessage(filter -> filter.text(),(context, message) -> {
             // Handle any text messages here if needed
             botListener.onEnterPassword(context, message);
+            botListener.onSaveUserMessages(context, message);
+            botListener.onAdminReply(context, message);
         });
 
         bot.startPolling();

@@ -9,7 +9,6 @@ import java.util.List;
 import java.util.Optional;
 
 public interface UserMessageRepository extends JpaRepository<UserMessages, String> {
-    Optional<Post> findByStatusAndChatId(PostStatus status, Long chatId);
-    List<UserMessages> findByAdminTelegramId(Long adminTelegramId);
-    List<UserMessages> findByUserTelegramId(Long userTelegramId);
+    List<UserMessages> findByChatId(Long chatId);
+    List<UserMessages> findByUserTelegramId(String userTelegramId);
 }
